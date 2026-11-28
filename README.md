@@ -74,6 +74,9 @@ Paketi her zamanki gibi bilgisayardan flaşlarsınız; uygulamanın kendisi ciha
 
 > Paketler resmî değildir. Flaş işlemi kendi sorumluluğunuzdadır — önce verilerinizi yedekleyin.
 
+## Arayüz
+Uygulama artık iOS Ayarlar tarzında: alt sekmeler (Oluştur / Günlük / Ayarlar), itme ile açılan Tür/Bölge/Dil sayfaları, halka şeklinde ilerleme ve Koyu Mod anahtarı. Tüm özellikler (cihazda build, İmaj değiştir, dosya/bağlantı seçimi) aynı şekilde çalışır.
+
 ## Kaynaklar ve teşekkür
 
 Paket oluşturma mantığı, flasher şablonları ve cihaz kataloğu **[koaaN](https://github.com/koaaN)**'ın **[Flasher_Builder](https://github.com/koaaN/Flasher_Builder)** projesine aittir.

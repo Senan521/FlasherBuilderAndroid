@@ -165,4 +165,5 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancel() = LocalEngine.cancel()
+    fun dismissError() = LocalEngine.dismiss()
 }

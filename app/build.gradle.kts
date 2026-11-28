@@ -13,8 +13,8 @@ android {
         applicationId = "app.flasherbuilder"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.0-debug"
+        versionCode = 1
+        versionName = "0.1.0"
         ndk { abiFilters += "arm64-v8a" }   // yerel araçlar yalnızca arm64
     }
 
@@ -65,6 +65,7 @@ chaquopy {
 dependencies {
     implementation("androidx.compose.material3:material3:1.4.0-alpha15")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation("androidx.compose.animation:animation:1.9.4")   // AnimatedVisibility, slideIn/Out, animateFloatAsState
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")

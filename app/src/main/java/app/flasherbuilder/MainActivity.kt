@@ -5,12 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.flasherbuilder.ui.App
-import app.flasherbuilder.ui.FlasherTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { FlasherTheme { App() } }
+        // Tema (sistem/koyu mod) App() içinde, kullanıcının Ayarlar'daki anahtarına göre uygulanır.
+        setContent { App() }
     }
 }

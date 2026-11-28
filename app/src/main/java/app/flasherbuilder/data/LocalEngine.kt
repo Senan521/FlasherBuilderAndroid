@@ -72,6 +72,9 @@ object LocalEngine {
 
     fun fail(msg: String) { _ui.value = Ui(Phase.Failed, msg) }
 
+    /** Hata uyarısını kapatır (yalnızca başarısız durumdayken etkili olur; çalışan/bitmiş bir build'i etkilemez). */
+    fun dismiss() { if (_ui.value.phase == Phase.Failed) _ui.value = Ui() }
+
     fun start(ctx: Context, form: Form, ota: String, base: String, replacements: List<LocalInbox.Staged> = emptyList()) {
         if (_ui.value.busy) return
         val app = ctx.applicationContext
