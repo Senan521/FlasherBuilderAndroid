@@ -129,4 +129,9 @@
     <string name="tab_build">Build</string>
     <string name="tab_settings">Settings</string>
     <string name="workspace_label">Workspace</string>
+    <string name="step_1">Downloading OTA</string>
+    <string name="step_2">Extracting images</string>
+    <string name="step_3">Preparing files</string>
+    <string name="step_4">Building package</string>
+    <string name="step_5">Writing SHA-256</string>
 </resources>

@@ -20,10 +20,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,10 +33,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -137,7 +141,7 @@ fun App(vm: MainViewModel = viewModel()) {
                 visible = showBuildSheet,
                 enter = slideInVertically(initialOffsetY = { it }),
                 exit = slideOutVertically(targetOffsetY = { it }),
-            ) { BuildSheet(ui, onCancel = vm::cancel, onClose = { sheetDismissed = true }) }
+            ) { BuildSheet(ui, vm.form.device, regionLabel(vm.form.region), onCancel = vm::cancel, onClose = { sheetDismissed = true }) }
 
             if (ui.phase == Phase.Failed) MissingInfoAlert(ui.message, onDismiss = vm::dismissError)
         }
@@ -210,7 +214,7 @@ private fun RowScope.TabItem(
 
 @Composable
 private fun LargeTitle(text: String) {
-    Text(text, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 14.dp), fontSize = 34.sp, fontWeight = FontWeight.Bold)
+    Text(text, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 14.dp), color = LocalIosPalette.current.ink, fontSize = 34.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -230,6 +234,7 @@ private fun IosCard(modifier: Modifier = Modifier, content: @Composable ColumnSc
 @Composable
 private fun IosRow(
     onClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
     title: String,
     trailingText: String? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -240,10 +245,19 @@ private fun IosRow(
     var base = Modifier.fillMaxWidth().heightIn(min = 52.dp)
     if (onClick != null) base = base.clickable(onClick = onClick)
     Row(base.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        leading?.invoke()
         Text(title, modifier = Modifier.weight(1f), color = titleColor, fontSize = 17.sp)
         trailingText?.let { Text(it, color = pal.mute) }
         trailing?.invoke()
         if (showChevron) Icon(Icons.Filled.ChevronRight, null, tint = pal.mute.copy(alpha = .6f))
+    }
+}
+
+/** iOS stili 30×30 renkli köşeli rozet, satırların başındaki simgeler için (Tür, Bölge…). */
+@Composable
+private fun IconBadge(color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(color), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(17.dp))
     }
 }
 
@@ -262,7 +276,7 @@ private fun <T> IosRows(items: List<T>, row: @Composable (T) -> Unit) {
 @Composable
 private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), fontSize = 17.sp)
+        Text(title, Modifier.weight(1f), color = LocalIosPalette.current.ink, fontSize = 17.sp)
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }
@@ -368,8 +382,17 @@ private fun BuildTabContent(vm: MainViewModel, onOpenKind: () -> Unit, onOpenReg
 
     SectionHeader(stringResource(R.string.package_header))
     IosRows(listOf("kind", "region")) { key ->
-        if (key == "kind") IosRow(onClick = onOpenKind, title = stringResource(R.string.field_kind), trailingText = form.kind, showChevron = true)
-        else IosRow(onClick = onOpenRegion, title = stringResource(R.string.field_region), trailingText = regionLabel(form.region), showChevron = true)
+        if (key == "kind") {
+            IosRow(
+                onClick = onOpenKind, leading = { IconBadge(Color(0xFF5856D6), Icons.Filled.Build) },
+                title = stringResource(R.string.field_kind), trailingText = form.kind, showChevron = true,
+            )
+        } else {
+            IosRow(
+                onClick = onOpenRegion, leading = { IconBadge(pal.blue, Icons.Filled.Public) },
+                title = stringResource(R.string.field_region), trailingText = regionLabel(form.region), showChevron = true,
+            )
+        }
     }
 
     if (vm.needsAbl) {
@@ -468,7 +491,7 @@ private fun LogTabContent(vm: MainViewModel) {
         Text(stringResource(R.string.log_empty), color = pal.mute, fontSize = 13.sp)
     } else {
         IosCard {
-            Text(log.joinToString("\n"), modifier = Modifier.padding(16.dp), fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 19.sp)
+            Text(log.joinToString("\n"), modifier = Modifier.padding(16.dp), color = pal.ink, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 19.sp)
         }
         Spacer(Modifier.height(12.dp))
         PillButton(stringResource(R.string.copy_log), color = pal.fill, textColor = pal.blue) {
@@ -530,7 +553,7 @@ private fun DeviceSheet(vm: MainViewModel, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(pal.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.device_pick_title), Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                Text(stringResource(R.string.device_pick_title), Modifier.weight(1f), color = pal.ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                 TextButton(onClick = onClose) { Text(stringResource(R.string.close), color = pal.blue) }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -608,7 +631,7 @@ private fun LanguagePushScreen(onBack: () -> Unit) {
 // ───────────────────────── Build sayfası (tam ekran sayfa) ─────────────────────────
 
 @Composable
-private fun BuildSheet(ui: Ui, onCancel: () -> Unit, onClose: () -> Unit) {
+private fun BuildSheet(ui: Ui, deviceLabel: String, regionLabel: String, onCancel: () -> Unit, onClose: () -> Unit) {
     val pal = LocalIosPalette.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -616,13 +639,18 @@ private fun BuildSheet(ui: Ui, onCancel: () -> Unit, onClose: () -> Unit) {
     var exportMessage by remember { mutableStateOf<String?>(null) }
     val animated by animateFloatAsState(targetValue = ui.progress ?: 0f, label = "progress")
     val fraction = if (ui.busy) animated else 1f
+    val doneSteps = (fraction * 5f).toInt().coerceIn(0, 5)
+    val stepLabels = listOf(
+        stringResource(R.string.step_1), stringResource(R.string.step_2), stringResource(R.string.step_3),
+        stringResource(R.string.step_4), stringResource(R.string.step_5),
+    )
 
     Box(Modifier.fillMaxSize().background(pal.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (ui.phase == Phase.Done) stringResource(R.string.package_ready_title) else stringResource(R.string.generating_title),
-                    Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
+                    Modifier.weight(1f), color = pal.ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
                 )
                 if (ui.phase == Phase.Done) TextButton(onClick = onClose) { Text(stringResource(R.string.close), color = pal.blue) }
             }
@@ -633,10 +661,18 @@ private fun BuildSheet(ui: Ui, onCancel: () -> Unit, onClose: () -> Unit) {
                         drawArc(color = pal.fill, startAngle = -90f, sweepAngle = 359.9f, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round))
                         drawArc(color = if (ui.phase == Phase.Done) pal.green else pal.blue, startAngle = -90f, sweepAngle = 359.9f * fraction, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round))
                     }
-                    Text("%${(fraction * 100).toInt()}", fontSize = 52.sp, fontWeight = FontWeight.SemiBold)
+                    Text("%${(fraction * 100).toInt()}", color = pal.ink, fontSize = 52.sp, fontWeight = FontWeight.SemiBold)
                 }
-                ui.message.takeIf { it.isNotBlank() }?.let {
-                    Text(it, Modifier.fillMaxWidth(), color = pal.mute, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Text("$deviceLabel, $regionLabel", Modifier.fillMaxWidth(), color = pal.mute, fontSize = 13.sp, textAlign = TextAlign.Center)
+
+                IosCard(Modifier.padding(top = 18.dp)) {
+                    stepLabels.forEachIndexed { i, label ->
+                        StepRow(label, state = if (i < doneSteps) 2 else if (i == doneSteps && ui.busy) 1 else 0)
+                        if (i != stepLabels.lastIndex) HorizontalDivider(Modifier.padding(start = 48.dp), thickness = 0.5.dp, color = pal.sep)
+                    }
+                }
+                ui.message.takeIf { it.isNotBlank() && ui.phase == Phase.Failed }?.let {
+                    Text(it, Modifier.fillMaxWidth().padding(top = 10.dp), color = pal.red, fontSize = 13.sp, textAlign = TextAlign.Center)
                 }
                 Spacer(Modifier.height(18.dp))
                 when {
@@ -659,13 +695,33 @@ private fun BuildSheet(ui: Ui, onCancel: () -> Unit, onClose: () -> Unit) {
                                 }
                             }
                         }
-                        exportMessage?.let { Text(it, Modifier.padding(top = 10.dp), fontSize = 13.sp) }
+                        exportMessage?.let { Text(it, Modifier.padding(top = 10.dp), color = pal.ink, fontSize = 13.sp) }
                         Text(stringResource(R.string.new_build_hint), Modifier.fillMaxWidth().padding(top = 10.dp), color = pal.mute, fontSize = 13.sp, textAlign = TextAlign.Center)
                     }
                 }
                 Spacer(Modifier.height(40.dp))
             }
         }
+    }
+}
+
+/** Adım satırı: 0 bekliyor (boş daire), 1 sürüyor (dönen gösterge), 2 bitti (yeşil onay). */
+@Composable
+private fun StepRow(label: String, state: Int) {
+    val pal = LocalIosPalette.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            Modifier.size(22.dp).clip(CircleShape)
+                .background(if (state == 2) pal.green else Color.Transparent)
+                .border(2.dp, if (state == 2) pal.green else if (state == 1) pal.blue else pal.fill, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (state) {
+                2 -> Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                1 -> CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp, color = pal.blue)
+            }
+        }
+        Text(label, color = if (state == 0) pal.mute else pal.ink, fontSize = 16.sp)
     }
 }
 
@@ -677,8 +733,8 @@ private fun MissingInfoAlert(message: String, onDismiss: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .4f)), contentAlignment = Alignment.Center) {
         Surface(shape = RoundedCornerShape(20.dp), color = pal.card, modifier = Modifier.width(290.dp)) {
             Column(Modifier.padding(22.dp, 22.dp, 22.dp, 16.dp)) {
-                Text(stringResource(R.string.missing_info_title), fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                Text(message, Modifier.padding(top = 6.dp, bottom = 18.dp), fontSize = 15.sp)
+                Text(stringResource(R.string.missing_info_title), color = pal.ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                Text(message, Modifier.padding(top = 6.dp, bottom = 18.dp), color = pal.ink, fontSize = 15.sp)
                 PillButton(stringResource(R.string.ok_button), onClick = onDismiss)
             }
         }

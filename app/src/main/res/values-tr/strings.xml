@@ -129,4 +129,9 @@
     <string name="tab_build">Oluştur</string>
     <string name="tab_settings">Ayarlar</string>
     <string name="workspace_label">Çalışma Alanı</string>
+    <string name="step_1">OTA indiriliyor</string>
+    <string name="step_2">İmajlar çıkarılıyor</string>
+    <string name="step_3">Dosyalar hazırlanıyor</string>
+    <string name="step_4">Paket oluşturuluyor</string>
+    <string name="step_5">SHA-256 yazılıyor</string>
 </resources>
