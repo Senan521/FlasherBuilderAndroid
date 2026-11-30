@@ -37,6 +37,8 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
@@ -47,6 +49,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -69,7 +73,9 @@ import app.flasherbuilder.data.MainViewModel
 import app.flasherbuilder.data.NativeTools
 import app.flasherbuilder.data.Phase
 import app.flasherbuilder.data.Ui
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 // ───────────────────────── Gezinme durumu ─────────────────────────
@@ -136,7 +142,7 @@ fun App(vm: MainViewModel = viewModel()) {
                 exit = slideOutVertically(targetOffsetY = { it }),
             ) { DeviceSheet(vm, onClose = { showDevices = false }) }
 
-            val showBuildSheet = ui.busy || (ui.phase == Phase.Done && !sheetDismissed)
+            val showBuildSheet = (ui.busy && ui.isBuild) || (ui.phase == Phase.Done && !sheetDismissed)
             AnimatedVisibility(
                 visible = showBuildSheet,
                 enter = slideInVertically(initialOffsetY = { it }),
@@ -370,6 +376,7 @@ private fun BuildTabContent(vm: MainViewModel, onOpenKind: () -> Unit, onOpenReg
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.start() }
 
     LargeTitle(stringResource(R.string.app_name))
+    SideTaskBanner(vm.ui.collectAsState().value, onCancel = vm::cancel)
 
     IosCard {
         Column(Modifier.fillMaxWidth().padding(vertical = 26.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -509,9 +516,11 @@ private fun SettingsTabContent(darkOverride: Boolean?, onDarkOverride: (Boolean?
     val pal = LocalIosPalette.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var workGb by remember { mutableStateOf(0.0) }
+    var usage by remember { mutableStateOf(LocalEngine.WorkspaceUsage(0, 0, 0, 0)) }
+    var refresh by remember { mutableStateOf(0) }
     var probes by remember { mutableStateOf<List<NativeTools.Probe>?>(null) }
-    LaunchedEffect(Unit) { workGb = LocalEngine.workspaceBytes(ctx) / 1e9 }
+    // Dosya taraması ana iş parçacığını bloklamasın; temizledikten sonra da yeniden hesaplanır.
+    LaunchedEffect(refresh) { usage = withContext(Dispatchers.IO) { LocalEngine.workspaceUsage(ctx) } }
 
     LargeTitle(stringResource(R.string.tab_settings))
 
@@ -524,13 +533,19 @@ private fun SettingsTabContent(darkOverride: Boolean?, onDarkOverride: (Boolean?
     }
 
     SectionHeader(stringResource(R.string.storage_header))
-    IosRows(listOf(0, 1)) { i ->
-        if (i == 0) IosRow(title = stringResource(R.string.workspace_label), trailingText = "%.1f GB".format(workGb))
-        else IosRow(
-            onClick = { LocalEngine.clearWorkspace(ctx); scope.launch { workGb = LocalEngine.workspaceBytes(ctx) / 1e9 } },
-            title = stringResource(R.string.clear_workspace_action), titleColor = pal.red,
-        )
+    IosRows(listOf(0, 1, 2, 3, 4)) { i ->
+        when (i) {
+            0 -> IosRow(title = stringResource(R.string.workspace_label), trailingText = sizeLabel(usage.total))
+            1 -> IosRow(title = stringResource(R.string.bloat_cache_label), trailingText = sizeLabel(usage.bloat))
+            2 -> IosRow(title = stringResource(R.string.builds_label), trailingText = sizeLabel(usage.builds))
+            3 -> IosRow(title = stringResource(R.string.imported_label), trailingText = sizeLabel(usage.imported + usage.other))
+            else -> IosRow(
+                onClick = { LocalEngine.clearWorkspace(ctx); refresh++ },
+                title = stringResource(R.string.clear_workspace_action), titleColor = pal.red,
+            )
+        }
     }
+    Text(stringResource(R.string.workspace_hint), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), color = pal.mute, fontSize = 13.sp)
 
     SectionHeader(stringResource(R.string.diagnostics_header))
     IosCard {
@@ -639,10 +654,15 @@ private fun BuildSheet(ui: Ui, deviceLabel: String, regionLabel: String, onCance
     var exportMessage by remember { mutableStateOf<String?>(null) }
     val animated by animateFloatAsState(targetValue = ui.progress ?: 0f, label = "progress")
     val fraction = if (ui.busy) animated else 1f
-    val doneSteps = (fraction * 5f).toInt().coerceIn(0, 5)
+    val stepLogs by LocalEngine.stepLogs.collectAsState()
+    var expandedStep by remember { mutableStateOf<Int?>(null) }
+    // Satırlar gerçek build adımlarına karşılık gelir. OTA cihazdan seçildiyse "indiriliyor" yerine "hazırlanıyor" yazar.
     val stepLabels = listOf(
-        stringResource(R.string.step_1), stringResource(R.string.step_2), stringResource(R.string.step_3),
-        stringResource(R.string.step_4), stringResource(R.string.step_5),
+        stringResource(R.string.step_bloat),
+        stringResource(if (ui.fromFile) R.string.step_ota_file else R.string.step_ota_link),
+        stringResource(R.string.step_assets),
+        stringResource(R.string.step_extract),
+        stringResource(R.string.step_package),
     )
 
     Box(Modifier.fillMaxSize().background(pal.bg)) {
@@ -655,19 +675,36 @@ private fun BuildSheet(ui: Ui, deviceLabel: String, regionLabel: String, onCance
                 if (ui.phase == Phase.Done) TextButton(onClick = onClose) { Text(stringResource(R.string.close), color = pal.blue) }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                Box(Modifier.size(220.dp).align(Alignment.CenterHorizontally).padding(top = 12.dp, bottom = 24.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val stroke = 14.dp.toPx()
-                        drawArc(color = pal.fill, startAngle = -90f, sweepAngle = 359.9f, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round))
-                        drawArc(color = if (ui.phase == Phase.Done) pal.green else pal.blue, startAngle = -90f, sweepAngle = 359.9f * fraction, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round))
+                Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {   // tam kare: halka daire kalır
+                        Canvas(Modifier.fillMaxSize()) {
+                            val stroke = 14.dp.toPx()
+                            val diameter = size.minDimension - stroke                    // çizgi kalınlığı kadar pay: kenarlar kırpılmaz
+                            val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                            val arcSize = Size(diameter, diameter)
+                            drawArc(color = pal.fill, startAngle = -90f, sweepAngle = 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
+                            if (fraction > 0f) {
+                                drawArc(
+                                    color = if (ui.phase == Phase.Done) pal.green else pal.blue,
+                                    startAngle = -90f, sweepAngle = 360f * fraction, useCenter = false,
+                                    topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
+                                )
+                            }
+                        }
+                        Text("%${(fraction * 100).toInt()}", color = pal.ink, fontSize = 52.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Text("%${(fraction * 100).toInt()}", color = pal.ink, fontSize = 52.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Text("$deviceLabel, $regionLabel", Modifier.fillMaxWidth(), color = pal.mute, fontSize = 13.sp, textAlign = TextAlign.Center)
 
                 IosCard(Modifier.padding(top = 18.dp)) {
                     stepLabels.forEachIndexed { i, label ->
-                        StepRow(label, state = if (i < doneSteps) 2 else if (i == doneSteps && ui.busy) 1 else 0)
+                        val state = if (i < ui.step) 2 else if (i == ui.step && ui.busy) 1 else 0
+                        StepRow(
+                            label = label, state = state, expanded = expandedStep == i,
+                            onToggle = { expandedStep = if (expandedStep == i) null else i },
+                            lines = stepLogs[i].orEmpty(),
+                            liveMessage = if (state == 1) ui.message else null,
+                        )
                         if (i != stepLabels.lastIndex) HorizontalDivider(Modifier.padding(start = 48.dp), thickness = 0.5.dp, color = pal.sep)
                     }
                 }
@@ -707,21 +744,57 @@ private fun BuildSheet(ui: Ui, deviceLabel: String, regionLabel: String, onCance
 
 /** Adım satırı: 0 bekliyor (boş daire), 1 sürüyor (dönen gösterge), 2 bitti (yeşil onay). */
 @Composable
-private fun StepRow(label: String, state: Int) {
+private fun StepRow(label: String, state: Int, expanded: Boolean, onToggle: () -> Unit, lines: List<String>, liveMessage: String?) {
     val pal = LocalIosPalette.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            Modifier.size(22.dp).clip(CircleShape)
-                .background(if (state == 2) pal.green else Color.Transparent)
-                .border(2.dp, if (state == 2) pal.green else if (state == 1) pal.blue else pal.fill, CircleShape),
-            contentAlignment = Alignment.Center,
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onToggle).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            when (state) {
-                2 -> Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                1 -> CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp, color = pal.blue)
+            Box(
+                Modifier.size(22.dp).clip(CircleShape)
+                    .background(if (state == 2) pal.green else Color.Transparent)
+                    .border(2.dp, if (state == 2) pal.green else if (state == 1) pal.blue else pal.fill, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (state) {
+                    2 -> Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                    1 -> CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp, color = pal.blue)
+                }
+            }
+            Text(label, Modifier.weight(1f), color = if (state == 0) pal.mute else pal.ink, fontSize = 16.sp)
+            Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = pal.mute.copy(alpha = .7f))
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(Modifier.fillMaxWidth().padding(start = 50.dp, end = 16.dp, bottom = 12.dp)) {
+                liveMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = pal.blue, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp)) }
+                if (lines.isEmpty() && liveMessage.isNullOrBlank()) {
+                    Text(stringResource(R.string.step_no_details), color = pal.mute, fontSize = 13.sp)
+                } else if (lines.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().heightIn(max = 180.dp).clip(RoundedCornerShape(10.dp)).background(pal.fill).verticalScroll(rememberScrollState()).padding(10.dp)) {
+                        Text(lines.joinToString("\n"), color = pal.ink, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 16.sp)
+                    }
+                }
             }
         }
-        Text(label, color = if (state == 0) pal.mute else pal.ink, fontSize = 16.sp)
+    }
+}
+
+/** Build dışı yan işlemler (imaj tarama/çıkarma) için üstte küçük durum şeridi. */
+@Composable
+private fun SideTaskBanner(ui: Ui, onCancel: () -> Unit) {
+    val pal = LocalIosPalette.current
+    if (ui.isBuild || ui.message.isBlank()) return
+    if (!ui.busy && ui.phase != Phase.Idle) return
+    // "İptal edildi" bir başarı değil: yeşil onayla göstermeyiz.
+    if (!ui.busy && ui.message == stringResource(R.string.cancelled)) return
+    IosCard(Modifier.padding(bottom = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (ui.busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = pal.blue)
+            else Icon(Icons.Filled.Check, null, tint = pal.green, modifier = Modifier.size(18.dp))
+            Text(ui.message, Modifier.weight(1f), color = pal.ink, fontSize = 14.sp)
+            if (ui.busy) TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel), color = pal.red) }
+        }
     }
 }
 

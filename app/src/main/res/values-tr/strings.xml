@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Flasher Builder</string>
-    <string name="home_subtitle">Firmware paketi oluştur</string>
     <string name="language">Dil</string>
     <string name="lang_system">Sistem varsayılanı</string>
     <string name="lang_en">English</string>
@@ -9,17 +8,13 @@
     <string name="cancel">İptal</string>
     <string name="start_build">Build başlat</string>
     <string name="remove">Kaldır</string>
-    <string name="location">Konum:\n%1$s</string>
-    <string name="local_space_line">Boş alan: %1$s GB  •  Çalışma alanı: %2$s GB</string>
     <string name="local_hint">Build, OTA boyutunun yaklaşık 4 katı boş alan ister (8 GB OTA ≈ 32 GB). Telefon şarjda ve uygulama açık/bildirimde iken en güvenlisidir; işlem 10–40 dakika sürebilir.</string>
     <string name="export_btn">İndirilenler\'e kaydet</string>
     <string name="export_ok">Kaydedildi: %1$s</string>
     <string name="export_fail">Kopyalanamadı: %1$s</string>
-    <string name="clear_workspace">Çalışma alanını temizle (%1$s GB)</string>
     <string name="probe_btn">Yerel araçları denetle</string>
     <string name="probe_missing">Dosya yok (arm64 cihaz mı? APK araçlarla derlendi mi?)</string>
     <string name="probe_no_output">Çıktı yok</string>
-    <string name="field_device">Cihaz</string>
     <string name="field_kind">Flasher türü</string>
     <string name="field_region">Bölge</string>
     <string name="field_ota">Tam OTA ZIP bağlantısı</string>
@@ -27,10 +22,6 @@
     <string name="abl_question">Zafiyetli ABL (16.0.6) paketlensin mi?</string>
     <string name="yes">Evet</string>
     <string name="no">Hayır</string>
-    <string name="staging_progress">Dosya kopyalanıyor… %%%1$d</string>
-    <string name="staged_title">%1$s dosyası seçildi</string>
-    <string name="pick_file">veya cihazdan %1$s dosyası seç</string>
-    <string name="show_log">Günlüğü göster</string>
     <string name="log_title">Günlük</string>
     <string name="copy_log">Kopyala</string>
     <string name="log_empty">Henüz günlük yok.</string>
@@ -45,7 +36,6 @@
     <string name="local_preparing">Hazırlanıyor…</string>
     <string name="local_cancelling">İptal ediliyor…</string>
     <string name="cancelled">İptal edildi.</string>
-    <string name="unknown_error">Bilinmeyen hata</string>
     <string name="err_tool_missing">APK\'da %1$s yok. Bu mod yalnızca arm64 cihazlarda ve araçlarla derlenmiş APK\'da çalışır.</string>
     <string name="err_low_space_local">Boş alan çok az (%1$s GB). Tam build OTA boyutunun yaklaşık 4 katı alan ister.</string>
     <string name="local_unpacking">Build dosyaları hazırlanıyor…</string>
@@ -71,11 +61,10 @@
     <string name="err_not_img">Seçilen dosya bir bölüm imajı değil (ZIP gibi görünüyor ya da boş).</string>
     <string name="img_hint">Paketteki imajların yerine başka bir ROM\'dan imaj koyabilirsiniz. OTA bağlantısını yapıştırıp tarayın ve istediğiniz imajları seçin; yalnızca onlar indirilir. Ya da cihazdan bir imaj dosyası seçin (dosya adı bölüm adı olmalı, ör. odm.img). Yalnızca cihazınızla uyumlu imajlar kullanın; yanlış imaj cihazı bozabilir.</string>
     <string name="img_replacing">Şu imajlar ROM\'dakilerin yerine geçecek</string>
-    <string name="img_link_label">İmajların alınacağı OTA bağlantısı</string>
     <string name="img_scan_btn">İmajları tara</string>
     <string name="img_list_title">Bu OTA\'daki imajlar</string>
     <string name="img_extract_btn">Seçilenleri çıkar (%1$d)</string>
-    <string name="img_pick_btn">veya cihazdan imaj dosyası seç</string>
+    <string name="img_pick_btn">Cihazdan imaj seç</string>
     <string name="scan_running">OTA taranıyor… (yalnızca manifest indirilir)</string>
     <string name="scan_done">%1$d imaj bulundu. Kullanmak istediklerinizi seçin.</string>
     <string name="extract_running">Seçilen imajlar çıkarılıyor… (yalnızca bu bölümler indirilir)</string>
@@ -129,9 +118,15 @@
     <string name="tab_build">Oluştur</string>
     <string name="tab_settings">Ayarlar</string>
     <string name="workspace_label">Çalışma Alanı</string>
-    <string name="step_1">OTA indiriliyor</string>
-    <string name="step_2">İmajlar çıkarılıyor</string>
-    <string name="step_3">Dosyalar hazırlanıyor</string>
-    <string name="step_4">Paket oluşturuluyor</string>
-    <string name="step_5">SHA-256 yazılıyor</string>
+    <string name="step_bloat">Bloat dosyaları hazırlanıyor</string>
+    <string name="step_ota_link">OTA indiriliyor</string>
+    <string name="step_ota_file">OTA hazırlanıyor</string>
+    <string name="step_assets">Flasher dosyaları hazırlanıyor</string>
+    <string name="step_extract">İmajlar çıkarılıyor</string>
+    <string name="step_package">Paketleme ve SHA-256</string>
+    <string name="step_no_details">Henüz ayrıntı yok.</string>
+    <string name="bloat_cache_label">Bloat önbelleği</string>
+    <string name="builds_label">Biten build\'ler</string>
+    <string name="imported_label">İçe aktarılan dosyalar</string>
+    <string name="workspace_hint">Bloat önbelleği, her build\'de yeniden indirilmesin diye bilerek saklanır. Çalışma Alanını Temizle, biten build\'ler dahil her şeyi siler; önce İndirilenler\'e kaydedin.</string>
 </resources>

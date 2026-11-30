@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Flasher Builder</string>
-    <string name="home_subtitle">Build firmware flasher packages</string>
     <string name="language">Language</string>
     <string name="lang_system">System default</string>
     <string name="lang_en">English</string>
@@ -9,17 +8,13 @@
     <string name="cancel">Cancel</string>
     <string name="start_build">Start build</string>
     <string name="remove">Remove</string>
-    <string name="location">Location:\n%1$s</string>
-    <string name="local_space_line">Free: %1$s GB  •  Workspace: %2$s GB</string>
     <string name="local_hint">A build needs about 4× the OTA size in free space (8 GB OTA ≈ 32 GB). It is safest while the phone is charging and the app is open or showing its notification; it can take 10–40 minutes.</string>
     <string name="export_btn">Save to Downloads</string>
     <string name="export_ok">Saved: %1$s</string>
     <string name="export_fail">Could not copy: %1$s</string>
-    <string name="clear_workspace">Clear workspace (%1$s GB)</string>
     <string name="probe_btn">Check native tools</string>
     <string name="probe_missing">File missing (arm64 device? Was the APK built with the tools?)</string>
     <string name="probe_no_output">No output</string>
-    <string name="field_device">Device</string>
     <string name="field_kind">Flasher type</string>
     <string name="field_region">Region</string>
     <string name="field_ota">Full OTA ZIP link</string>
@@ -27,10 +22,6 @@
     <string name="abl_question">Pack the vulnerable ABL (16.0.6)?</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
-    <string name="staging_progress">Copying file… %1$d%%</string>
-    <string name="staged_title">%1$s file selected</string>
-    <string name="pick_file">or pick the %1$s file from this device</string>
-    <string name="show_log">Show log</string>
     <string name="log_title">Log</string>
     <string name="copy_log">Copy</string>
     <string name="log_empty">No log output yet.</string>
@@ -45,7 +36,6 @@
     <string name="local_preparing">Preparing…</string>
     <string name="local_cancelling">Cancelling…</string>
     <string name="cancelled">Cancelled.</string>
-    <string name="unknown_error">Unknown error</string>
     <string name="err_tool_missing">%1$s is missing from the APK. This mode only works on arm64 devices with an APK built with the tools.</string>
     <string name="err_low_space_local">Very little free space (%1$s GB). A full build needs about 4× the OTA size.</string>
     <string name="local_unpacking">Preparing build files…</string>
@@ -71,11 +61,10 @@
     <string name="err_not_img">The selected file is not a partition image (it looks like a ZIP or is empty).</string>
     <string name="img_hint">Replace images in the package with images from another ROM. Paste an OTA link, scan it and pick the images you want; only those are downloaded. Or pick an image file from this device (the file name must be the partition name, e.g. odm.img). Use only images compatible with your device; wrong images can brick it.</string>
     <string name="img_replacing">These images will replace the ROM\'s own</string>
-    <string name="img_link_label">OTA link to take images from</string>
     <string name="img_scan_btn">Scan images</string>
     <string name="img_list_title">Images in this OTA</string>
     <string name="img_extract_btn">Extract selected (%1$d)</string>
-    <string name="img_pick_btn">or pick an image file from this device</string>
+    <string name="img_pick_btn">Choose image from device</string>
     <string name="scan_running">Scanning the OTA… (only its manifest is downloaded)</string>
     <string name="scan_done">%1$d images found. Select the ones to use.</string>
     <string name="extract_running">Extracting selected images… (only these partitions are downloaded)</string>
@@ -129,9 +118,15 @@
     <string name="tab_build">Build</string>
     <string name="tab_settings">Settings</string>
     <string name="workspace_label">Workspace</string>
-    <string name="step_1">Downloading OTA</string>
-    <string name="step_2">Extracting images</string>
-    <string name="step_3">Preparing files</string>
-    <string name="step_4">Building package</string>
-    <string name="step_5">Writing SHA-256</string>
+    <string name="step_bloat">Preparing bloat files</string>
+    <string name="step_ota_link">Downloading OTA</string>
+    <string name="step_ota_file">Preparing OTA</string>
+    <string name="step_assets">Preparing flasher files</string>
+    <string name="step_extract">Extracting images</string>
+    <string name="step_package">Packaging &amp; SHA-256</string>
+    <string name="step_no_details">No details yet.</string>
+    <string name="bloat_cache_label">Bloat cache</string>
+    <string name="builds_label">Finished builds</string>
+    <string name="imported_label">Imported files</string>
+    <string name="workspace_hint">The bloat cache is kept on purpose so it is not downloaded again for every build. Clear Workspace removes everything, including finished builds; save them to Downloads first.</string>
 </resources>

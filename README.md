@@ -24,7 +24,7 @@ Then you flash that package from a computer as usual; the app itself does not fl
   Paste an OTA link and tap *Scan images*, tick the images you want (odm, boot, abl…) — only those are downloaded —
   or pick an image file from your phone (the file name must be the partition name, e.g. `odm.img`).
   Use only images compatible with your device; `vbmeta*` cannot be replaced.
-- **Show log:** a switch that reveals a scrollable, copyable log (hidden by default).
+- **Progress details:** tap any step on the build screen (for example *Extracting images*) to see what it is doing right now. The **Log** tab keeps the full, copyable log.
 - **Clear workspace** frees the space used by cached files and finished builds. **Check native tools** verifies the built-in tools run on your phone.
 - **Language:** English and Turkish follow your system language; on Android 13+ you can switch with the globe icon at the top right.
 - **Requirements:** Android 10+, 64-bit ARM (arm64) phone, internet connection.
@@ -66,7 +66,7 @@ Paketi her zamanki gibi bilgisayardan flaşlarsınız; uygulamanın kendisi ciha
   OTA bağlantısını yapıştırıp *İmajları tara*ya basın, istediğiniz imajları (odm, boot, abl…) işaretleyin — yalnızca onlar indirilir —
   ya da telefonunuzdan bir imaj dosyası seçin (dosya adı bölüm adı olmalı, ör. `odm.img`).
   Yalnızca cihazınızla uyumlu imajlar kullanın; `vbmeta*` değiştirilemez.
-- **Günlüğü göster:** kaydırılabilir ve kopyalanabilir günlüğü açan anahtar (varsayılan kapalı).
+- **İlerleme ayrıntıları:** build ekranındaki herhangi bir adıma (örn. *İmajlar çıkarılıyor*) dokunarak o anda ne yaptığını görebilirsiniz. Tam ve kopyalanabilir günlük **Günlük** sekmesindedir.
 - **Çalışma alanını temizle** önbellek ve biten build'lerin yerini boşaltır. **Yerel araçları denetle** yerleşik araçların telefonunuzda çalıştığını doğrular.
 - **Dil:** Türkçe ve İngilizce sistem dilini izler; Android 13+'ta sağ üstteki dünya simgesiyle değiştirilir.
 - **Gereksinimler:** Android 10+, 64-bit ARM (arm64) telefon, internet bağlantısı.

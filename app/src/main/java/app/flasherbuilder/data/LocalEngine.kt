@@ -35,6 +35,9 @@ object LocalEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _ui = MutableStateFlow(Ui())
     private val _log = MutableStateFlow<List<String>>(emptyList())
+    private val _stepLogs = MutableStateFlow<Map<Int, List<String>>>(emptyMap())
+    /** Build sayfasındaki satırlara göre gruplanmış günlük satırları (adıma dokununca ayrıntı olarak gösterilir). */
+    val stepLogs: StateFlow<Map<Int, List<String>>> = _stepLogs.asStateFlow()
     val ui: StateFlow<Ui> = _ui.asStateFlow()
     val log: StateFlow<List<String>> = _log.asStateFlow()
 
@@ -52,6 +55,7 @@ object LocalEngine {
     @Volatile private var stage = 0
     @Volatile private var step = 0
     @Volatile private var stepTitle = ""
+    @Volatile private var sourceIsFile = false
     @Volatile private var lastError: String? = null
     @Volatile private var result: JSONObject? = null
 
@@ -60,13 +64,29 @@ object LocalEngine {
 
     fun freeBytes(ctx: Context): Long = StatFs(workspace(ctx).path).availableBytes
 
-    fun workspaceBytes(ctx: Context): Long = workspace(ctx).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    /** Çalışma alanının klasör bazında dökümü. */
+    data class WorkspaceUsage(val bloat: Long, val builds: Long, val imported: Long, val other: Long) {
+        val total get() = bloat + builds + imported + other
+    }
 
+    private fun sizeOf(f: File): Long =
+        if (f.exists()) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+
+    fun workspaceUsage(ctx: Context): WorkspaceUsage {
+        val ws = workspace(ctx)
+        val bloat = sizeOf(File(ws, "bloat"))
+        val builds = sizeOf(File(ws, "builds"))
+        val imported = sizeOf(File(ws, LocalInbox.DIR))
+        return WorkspaceUsage(bloat, builds, imported, (sizeOf(ws) - bloat - builds - imported).coerceAtLeast(0L))
+    }
+
+    fun workspaceBytes(ctx: Context): Long = workspaceUsage(ctx).total
+
+    /** Çalışma alanındaki HER ŞEYİ siler (bloat önbelleği, biten build'ler, içe aktarılan dosyalar ve artıklar). */
     fun clearWorkspace(ctx: Context) {
         if (_ui.value.busy) return
-        File(workspace(ctx), "builds").deleteRecursively()
-        File(workspace(ctx), "bloat").deleteRecursively()
-        LocalInbox.clear(ctx)
+        workspace(ctx).listFiles()?.forEach { it.deleteRecursively() }
+        _stepLogs.value = emptyMap()
         _ui.value = Ui()
     }
 
@@ -81,7 +101,9 @@ object LocalEngine {
         _log.value = emptyList()
         cancelRequested = false
         stage = 0; step = 0; stepTitle = ""; lastError = null; result = null
-        _ui.value = Ui(Phase.Running, Str.get(R.string.local_preparing))
+        sourceIsFile = !ota.startsWith("http")
+        _stepLogs.value = emptyMap()
+        _ui.value = Ui(Phase.Running, Str.get(R.string.local_preparing), step = 0, fromFile = sourceIsFile, isBuild = true)
         job = scope.launch {
             try {
                 pipeline(app, form, ota, base, replacements)
@@ -215,7 +237,8 @@ object LocalEngine {
         if (!finish(py(app, root, nativeDir, listOf("--download-bloat", "--bloat-dir", bloat.path) + common))) return
 
         // Aşama 1: OTA'yı indir, partition'ları çıkar, süper imajı ve paketi oluştur.
-        stage = 1; step = 0; stepTitle = ""
+        stage = 1; step = 1; stepTitle = ""
+        _ui.update { it.copy(step = currentRow(), progress = overall(null)) }
         val args = mutableListOf("--bloat-dir", bloat.path, "--output", out.path, "--ota", ota)
         if (base.isNotBlank()) args += listOf("--base", base)
         replacements.forEach { args += listOf("--replace-image", "${it.name}=${it.path}") }
@@ -224,7 +247,7 @@ object LocalEngine {
 
         val r = result ?: error(Str.get(R.string.err_no_result))
         val path = r.optString("zip").ifEmpty { r.optString("folder") }
-        _ui.value = Ui(Phase.Done, Str.get(R.string.local_done), resultPath = path)
+        _ui.value = Ui(Phase.Done, Str.get(R.string.local_done), resultPath = path, step = 5, fromFile = sourceIsFile, isBuild = true)
     }
 
     /** Aşama çıkış kodunu değerlendirir; devam edilebiliyorsa true döner. */
@@ -246,10 +269,12 @@ object LocalEngine {
 
     private fun setMessage(msg: String) = _ui.update { it.copy(message = msg) }
 
-    private fun overall(download: Float?): Float? {
-        if (stage == 0) return null                       // bloat: dosya sayısı çok, belirsiz ilerleme
-        val s = (step - 1).coerceAtLeast(0)
-        return 0.05f + 0.95f * ((s + (if (step == 1) download ?: 0f else 0f)) / 5f)
+    /** Build sayfasındaki 5 satırdan hangisi çalışıyor: 0 bloat, 1 OTA, 2 hazırlık, 3 imaj çıkarma/build, 4 paketleme, 5 bitti. */
+    private fun currentRow(): Int = if (stage == 0) 0 else step.coerceIn(1, 5)
+
+    private fun overall(download: Float?): Float {
+        val sub = if (stage == 1 && step == 1) (download ?: 0f) else 0f
+        return ((currentRow() + sub) / 5f).coerceIn(0f, 1f)
     }
 
     private fun handleLine(line: String) {
@@ -273,13 +298,17 @@ object LocalEngine {
             line.startsWith("@@") -> Unit
             line.startsWith("Invalid sparse file format at header magic") -> Unit   // lpmake: ham imaj sparse değil, zararsız
             else -> {
-                if (line.isNotBlank()) _log.update { (it + line).takeLast(500) }
+                if (line.isNotBlank()) {
+                    _log.update { (it + line).takeLast(500) }
+                    val row = currentRow()
+                    _stepLogs.update { m -> m + (row to ((m[row].orEmpty() + line).takeLast(200))) }
+                }
                 val m = STEP.matchEntire(line)
                 if (m != null) {
                     step = m.groupValues[1].toInt()
                     stepTitle = m.groupValues[2]
                     val prefix = Str.get(if (stage == 0) R.string.stage_bloat else R.string.stage_build)
-                    _ui.update { it.copy(message = Str.get(R.string.step_fmt, prefix, step, stepTitle), progress = overall(null)) }
+                    _ui.update { it.copy(message = Str.get(R.string.step_fmt, prefix, step, stepTitle), progress = overall(null), step = currentRow()) }
                 } else if (line.startsWith("ERROR:")) {
                     lastError = line.removePrefix("ERROR:").trim()
                 }
