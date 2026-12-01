@@ -129,4 +129,17 @@
     <string name="builds_label">Finished builds</string>
     <string name="imported_label">Imported files</string>
     <string name="workspace_hint">The bloat cache is kept on purpose so it is not downloaded again for every build. Clear Workspace removes everything, including finished builds; save them to Downloads first.</string>
+    <string name="clear_log">Clear log</string>
+    <string name="detect_header">Automatic</string>
+    <string name="detect_device">Detect My Device</string>
+    <string name="detecting">Detecting…</string>
+    <string name="detect_none">Couldn\'t recognise this phone (%1$s). Please pick it from the list.</string>
+    <string name="about_header">About</string>
+    <string name="version_label">Version</string>
+    <string name="check_updates">Check for Updates</string>
+    <string name="checking_updates">Checking…</string>
+    <string name="up_to_date">You\'re up to date (%1$s).</string>
+    <string name="update_available">Update available: %1$s</string>
+    <string name="open_download_page">Open download page</string>
+    <string name="update_error">Couldn\'t check for updates. Check your internet connection.</string>
 </resources>

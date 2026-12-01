@@ -129,4 +129,17 @@
     <string name="builds_label">Biten build\'ler</string>
     <string name="imported_label">İçe aktarılan dosyalar</string>
     <string name="workspace_hint">Bloat önbelleği, her build\'de yeniden indirilmesin diye bilerek saklanır. Çalışma Alanını Temizle, biten build\'ler dahil her şeyi siler; önce İndirilenler\'e kaydedin.</string>
+    <string name="clear_log">Günlüğü temizle</string>
+    <string name="detect_header">Otomatik</string>
+    <string name="detect_device">Cihazımı Algıla</string>
+    <string name="detecting">Algılanıyor…</string>
+    <string name="detect_none">Bu telefon tanınamadı (%1$s). Lütfen listeden seçin.</string>
+    <string name="about_header">Hakkında</string>
+    <string name="version_label">Sürüm</string>
+    <string name="check_updates">Güncellemeleri Denetle</string>
+    <string name="checking_updates">Denetleniyor…</string>
+    <string name="up_to_date">Güncelsiniz (%1$s).</string>
+    <string name="update_available">Yeni sürüm var: %1$s</string>
+    <string name="open_download_page">İndirme sayfasını aç</string>
+    <string name="update_error">Güncellemeler denetlenemedi. İnternet bağlantınızı kontrol edin.</string>
 </resources>

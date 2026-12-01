@@ -5,6 +5,8 @@ package app.flasherbuilder.ui
 import android.app.LocaleManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
 import android.widget.Toast
@@ -71,6 +73,7 @@ import app.flasherbuilder.data.LocalExport
 import app.flasherbuilder.data.LocalInbox
 import app.flasherbuilder.data.MainViewModel
 import app.flasherbuilder.data.NativeTools
+import app.flasherbuilder.data.UpdateChecker
 import app.flasherbuilder.data.Phase
 import app.flasherbuilder.data.Ui
 import kotlinx.coroutines.Dispatchers
@@ -501,9 +504,12 @@ private fun LogTabContent(vm: MainViewModel) {
             Text(log.joinToString("\n"), modifier = Modifier.padding(16.dp), color = pal.ink, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 19.sp)
         }
         Spacer(Modifier.height(12.dp))
-        PillButton(stringResource(R.string.copy_log), color = pal.fill, textColor = pal.blue) {
-            ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("log", log.joinToString("\n")))
-            Toast.makeText(ctx, ctx.getString(R.string.copied), Toast.LENGTH_SHORT).show()
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(stringResource(R.string.copy_log), Modifier.weight(1f), color = pal.fill, textColor = pal.blue) {
+                ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("log", log.joinToString("\n")))
+                Toast.makeText(ctx, ctx.getString(R.string.copied), Toast.LENGTH_SHORT).show()
+            }
+            PillButton(stringResource(R.string.clear_log), Modifier.weight(1f), color = pal.fill, textColor = pal.red, onClick = vm::clearLog)
         }
     }
     Spacer(Modifier.height(40.dp))
@@ -547,6 +553,47 @@ private fun SettingsTabContent(darkOverride: Boolean?, onDarkOverride: (Boolean?
     }
     Text(stringResource(R.string.workspace_hint), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), color = pal.mute, fontSize = 13.sp)
 
+    SectionHeader(stringResource(R.string.about_header))
+    val versionName = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+    var checking by remember { mutableStateOf(false) }
+    var updateText by remember { mutableStateOf<String?>(null) }
+    var updateUrl by remember { mutableStateOf<String?>(null) }
+    IosCard {
+        IosRow(title = stringResource(R.string.version_label), trailingText = versionName)
+        HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = pal.sep)
+        IosRow(
+            onClick = {
+                if (!checking) {
+                    checking = true; updateText = null; updateUrl = null
+                    scope.launch {
+                        try {
+                            val r = UpdateChecker.check(versionName)
+                            updateText = if (r.newer) Str.get(R.string.update_available, r.latest) else Str.get(R.string.up_to_date, versionName)
+                            if (r.newer) updateUrl = r.url
+                        } catch (e: Exception) {
+                            updateText = Str.get(R.string.update_error)
+                        } finally {
+                            checking = false
+                        }
+                    }
+                }
+            },
+            title = stringResource(if (checking) R.string.checking_updates else R.string.check_updates), titleColor = pal.blue,
+            trailing = { if (checking) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = pal.blue) },
+        )
+        updateText?.let {
+            HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = pal.sep)
+            IosRow(title = it, titleColor = if (updateUrl != null) pal.green else pal.ink)
+        }
+        updateUrl?.let { url ->
+            HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = pal.sep)
+            IosRow(
+                onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+                title = stringResource(R.string.open_download_page), titleColor = pal.blue, showChevron = true,
+            )
+        }
+    }
+
     SectionHeader(stringResource(R.string.diagnostics_header))
     IosCard {
         IosRow(onClick = { scope.launch { probes = NativeTools.probe(ctx) } }, title = stringResource(R.string.probe_btn), titleColor = pal.blue)
@@ -564,6 +611,8 @@ private fun SettingsTabContent(darkOverride: Boolean?, onDarkOverride: (Boolean?
 private fun DeviceSheet(vm: MainViewModel, onClose: () -> Unit) {
     val pal = LocalIosPalette.current
     var query by remember { mutableStateOf("") }
+    var detecting by remember { mutableStateOf(false) }
+    var detectMsg by remember { mutableStateOf<String?>(null) }
     val groups = remember(query) { vm.catalog.filter { it.name.contains(query, ignoreCase = true) }.groupBy { it.name.substringBefore(' ') } }
     Box(Modifier.fillMaxSize().background(pal.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -573,6 +622,24 @@ private fun DeviceSheet(vm: MainViewModel, onClose: () -> Unit) {
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 SearchField(query) { query = it }
+                SectionHeader(stringResource(R.string.detect_header))
+                IosCard {
+                    IosRow(
+                        onClick = {
+                            if (!detecting) {
+                                detecting = true; detectMsg = null
+                                vm.detectDevice { info ->
+                                    detecting = false
+                                    if (info.matched != null) onClose()
+                                    else detectMsg = Str.get(R.string.detect_none, info.marketName.ifEmpty { info.model }.ifEmpty { "?" })
+                                }
+                            }
+                        },
+                        leading = { IconBadge(pal.green, Icons.Filled.PhoneAndroid) },
+                        title = stringResource(if (detecting) R.string.detecting else R.string.detect_device), titleColor = pal.blue,
+                    )
+                }
+                detectMsg?.let { Text(it, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), color = pal.mute, fontSize = 13.sp) }
                 groups.forEach { (brand, devices) ->
                     SectionHeader(brand)
                     IosRows(devices) { d ->

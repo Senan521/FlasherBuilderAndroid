@@ -12,9 +12,11 @@ import app.flasherbuilder.BuildService
 import app.flasherbuilder.R
 import app.flasherbuilder.Str
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
@@ -43,12 +45,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var stageError by mutableStateOf<String?>(null); private set
     private var stageJob: Job? = null
 
+    /** Kullanıcı elle bir cihaz seçtiyse otomatik algılama onun seçimini ezmez. */
+    private var deviceTouched = false
+
     init {
         refreshStaged()
+        val firstLaunch = form.device.isBlank()
         if (currentType?.regions?.any { it.region == form.region } != true) {
-            selectDevice(catalog.firstOrNull { it.name == form.device }?.name ?: catalog.first().name)
+            selectDevice(catalog.firstOrNull { it.name == form.device }?.name ?: catalog.first().name, byUser = false)
+        }
+        // İlk açılışta (kayıtlı cihaz yokken) telefonun modelini algılayıp seç.
+        if (firstLaunch) viewModelScope.launch {
+            val info = withContext(Dispatchers.IO) { DeviceDetector.detect(catalog) }
+            info.matched?.let { if (!deviceTouched) selectDevice(it.name, byUser = false) }
         }
     }
+
+    /** "Cihazımı algıla" düğmesi: sonucu çağırana döndürür, eşleşme varsa cihazı seçer. */
+    fun detectDevice(onResult: (DeviceDetector.Info) -> Unit) {
+        viewModelScope.launch {
+            val info = withContext(Dispatchers.IO) { DeviceDetector.detect(catalog) }
+            info.matched?.let { selectDevice(it.name) }
+            onResult(info)
+        }
+    }
+
+    fun clearLog() = LocalEngine.clearLog()
 
     fun refreshStaged() {
         val app = getApplication<Application>()
@@ -82,7 +104,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveForm(f: Form) { form = f; prefs.saveForm(f) }
 
-    fun selectDevice(name: String) {
+    fun selectDevice(name: String, byUser: Boolean = true) {
+        if (byUser) deviceTouched = true
         val kind = catalog.firstOrNull { it.name == name }?.types?.firstOrNull() ?: return
         saveForm(form.copy(device = name, kind = kind.kind, region = kind.regions.first().region, baseOtaUrl = "", abl = ""))
     }
