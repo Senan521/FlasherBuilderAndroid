@@ -97,6 +97,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun clearStageError() { stageError = null }
+
+    /** Çalışma alanını temizler ve ekrandaki seçili dosya/imaj listelerini de diskle eşitler. */
+    fun clearWorkspace() {
+        LocalEngine.clearWorkspace(getApplication())
+        refreshStaged()
+    }
+
     fun clearStaged(role: String) {
         LocalInbox.clear(getApplication(), role)
         if (role == "OTA") otaFile = null else baseFile = null

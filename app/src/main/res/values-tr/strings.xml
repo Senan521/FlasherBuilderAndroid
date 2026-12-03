@@ -142,4 +142,5 @@
     <string name="update_available">Yeni sürüm var: %1$s</string>
     <string name="open_download_page">İndirme sayfasını aç</string>
     <string name="update_error">Güncellemeler denetlenemedi. İnternet bağlantınızı kontrol edin.</string>
+    <string name="staging_title">Dosya kopyalanıyor…</string>
 </resources>

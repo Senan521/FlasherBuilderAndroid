@@ -96,6 +96,8 @@ fun App(vm: MainViewModel = viewModel()) {
     val ui by vm.ui.collectAsState()
 
     LaunchedEffect(ui.phase) { if (ui.phase == Phase.Running) sheetDismissed = false }
+    // Çıkarılan imajlar / taşınan OTA dosyası diskte değişir; liste her durum değişiminde diskten okunur.
+    LaunchedEffect(ui.phase) { vm.refreshStaged() }
 
     BackHandler(enabled = push != Push.None || showDevices) {
         if (push != Push.None) push = Push.None else showDevices = false
@@ -112,6 +114,7 @@ fun App(vm: MainViewModel = viewModel()) {
                     )
                     Tab.Log -> LogTabContent(vm)
                     Tab.Settings -> SettingsTabContent(
+                        vm,
                         darkOverride, { darkOverride = it }, onOpenLanguage = { push = Push.Language },
                     )
                 }
@@ -152,7 +155,12 @@ fun App(vm: MainViewModel = viewModel()) {
                 exit = slideOutVertically(targetOffsetY = { it }),
             ) { BuildSheet(ui, vm.form.device, regionLabel(vm.form.region), onCancel = vm::cancel, onClose = { sheetDismissed = true }) }
 
+            vm.stageProgress?.let { p ->
+                CopyProgressCard(p, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp))
+            }
+
             if (ui.phase == Phase.Failed) MissingInfoAlert(ui.message, onDismiss = vm::dismissError)
+            else vm.stageError?.let { MissingInfoAlert(it, onDismiss = vm::clearStageError) }
         }
     }
 }
@@ -518,7 +526,7 @@ private fun LogTabContent(vm: MainViewModel) {
 // ───────────────────────── Ayarlar sekmesi ─────────────────────────
 
 @Composable
-private fun SettingsTabContent(darkOverride: Boolean?, onDarkOverride: (Boolean?) -> Unit, onOpenLanguage: () -> Unit) {
+private fun SettingsTabContent(vm: MainViewModel, darkOverride: Boolean?, onDarkOverride: (Boolean?) -> Unit, onOpenLanguage: () -> Unit) {
     val pal = LocalIosPalette.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -546,7 +554,7 @@ private fun SettingsTabContent(darkOverride: Boolean?, onDarkOverride: (Boolean?
             2 -> IosRow(title = stringResource(R.string.builds_label), trailingText = sizeLabel(usage.builds))
             3 -> IosRow(title = stringResource(R.string.imported_label), trailingText = sizeLabel(usage.imported + usage.other))
             else -> IosRow(
-                onClick = { LocalEngine.clearWorkspace(ctx); refresh++ },
+                onClick = { vm.clearWorkspace(); refresh++ },
                 title = stringResource(R.string.clear_workspace_action), titleColor = pal.red,
             )
         }
@@ -805,6 +813,23 @@ private fun BuildSheet(ui: Ui, deviceLabel: String, regionLabel: String, onCance
                 }
                 Spacer(Modifier.height(40.dp))
             }
+        }
+    }
+}
+
+/** Cihazdan dosya seçilince (kopyalanırken) ekranın altında beliren küçük ilerleme kartı. */
+@Composable
+private fun CopyProgressCard(progress: Float, modifier: Modifier = Modifier) {
+    val pal = LocalIosPalette.current
+    Surface(shape = RoundedCornerShape(18.dp), color = pal.card, shadowElevation = 10.dp, modifier = modifier.padding(horizontal = 24.dp).fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.staging_title), Modifier.weight(1f), color = pal.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                if (progress > 0f) Text("%${(progress * 100).toInt()}", color = pal.mute, fontSize = 14.sp)
+            }
+            // Dosya boyutu bilinmiyorsa belirsiz (kayan) çubuk gösterilir.
+            if (progress > 0f) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = pal.blue, trackColor = pal.fill)
+            else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = pal.blue, trackColor = pal.fill)
         }
     }
 }
