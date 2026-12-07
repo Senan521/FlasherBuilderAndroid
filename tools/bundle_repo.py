@@ -9,6 +9,7 @@ Kullanım:
 x86 Linux/Windows araçları (lpmake/, otaripper/) ve masaüstü arayüzü dahil edilmez; cihazda arm64 sürümleri kullanılır.
 """
 import argparse
+import hashlib
 import subprocess
 import sys
 import tempfile
@@ -48,10 +49,20 @@ def main():
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
         count = 0
-        with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        seen = {}      # sha256 -> ilk eklenen yol
+        dedup = []     # (tekrar eden yol, asıl yol): uygulama ilk açılışta kopyalayarak geri kurar
+        with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             def add(path):
                 nonlocal count
-                z.write(path, path.relative_to(root).as_posix())
+                rel = path.relative_to(root).as_posix()
+                if path.stat().st_size >= 4096 and '\t' not in rel and '\n' not in rel:
+                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                    if digest in seen:
+                        dedup.append((rel, seen[digest]))
+                        count += 1
+                        return
+                    seen[digest] = rel
+                z.write(path, rel)
                 count += 1
             for name in INCLUDE_DIRS:
                 base = root / name
@@ -69,6 +80,8 @@ def main():
             if not (root / '.github/workflows/build_tools.yml').is_file():
                 sys.exit('build_tools.yml bulunamadı: Catalog bu dosyayı okur.')
             z.writestr('REPO_VERSION', version + '\n')
+            # En sonda yazılır; RepoBundle.kt okuyup tekrar eden dosyaları kopyalar.
+            z.writestr('DEDUP.txt', ''.join(f'{d}\t{s}\n' for d, s in dedup))
     print(f'{out}: {count} dosya, {out.stat().st_size / 1e6:.1f} MB, sürüm {version[:12]}')
 
 

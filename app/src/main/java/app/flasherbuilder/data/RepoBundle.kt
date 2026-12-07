@@ -22,12 +22,15 @@ object RepoBundle {
         try {
             val root = dest.apply { mkdirs() }.canonicalFile
             val buf = ByteArray(1 shl 16)
+            var dedup: String? = null
             ZipInputStream(ctx.assets.open("repo.zip").buffered()).use { zin ->
                 var e = zin.nextEntry
                 while (e != null) {
                     val out = File(root, e.name).canonicalFile
                     if (!out.path.startsWith(root.path + File.separator)) throw IOException(Str.get(R.string.err_bad_path, e.name))
-                    if (e.isDirectory) {
+                    if (e.name == "DEDUP.txt") {
+                        dedup = zin.readBytes().toString(Charsets.UTF_8)
+                    } else if (e.isDirectory) {
                         out.mkdirs()
                     } else {
                         out.parentFile?.mkdirs()
@@ -41,6 +44,16 @@ object RepoBundle {
                     }
                     e = zin.nextEntry
                 }
+            }
+            // Paketlenirken tekrarlar atılmıştı; aynı içerikli dosyaları asıl dosyadan geri kopyala.
+            dedup?.lineSequence()?.filter { it.isNotBlank() }?.forEach { line ->
+                val (dupPath, srcPath) = line.split('\t', limit = 2)
+                val from = File(root, srcPath).canonicalFile
+                val to = File(root, dupPath).canonicalFile
+                val prefix = root.path + File.separator
+                if (!from.path.startsWith(prefix) || !to.path.startsWith(prefix)) throw IOException(Str.get(R.string.err_bad_path, dupPath))
+                to.parentFile?.mkdirs()
+                from.copyTo(to, overwrite = true)
             }
             stamp.writeText(expected)
         } catch (t: Throwable) {
