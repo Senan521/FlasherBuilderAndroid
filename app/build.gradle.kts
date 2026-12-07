@@ -39,7 +39,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Keystore secret yoksa debug anahtarıyla imzalanır (kurulabilir APK).
             signingConfig = if (ksPath != null) signingConfigs.getByName("release")
             else signingConfigs.getByName("debug")
