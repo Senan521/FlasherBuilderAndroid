@@ -67,6 +67,8 @@
     <string name="img_pick_btn">Choose image from device</string>
     <string name="scan_running">Scanning the OTA… (only its manifest is downloaded)</string>
     <string name="scan_done">%1$d images found. Select the ones to use.</string>
+    <string name="extract_dl">Downloading selected images · %1$s / %2$s MB</string>
+    <string name="extract_dl_unknown">Downloading selected images · %1$s MB</string>
     <string name="extract_running">Extracting selected images… (only these partitions are downloaded)</string>
     <string name="extract_done">Images ready: %1$s</string>
     <string name="err_scan">Could not scan the OTA link. It may have expired, or the server may not allow partial downloads. %1$s</string>

@@ -67,6 +67,8 @@
     <string name="img_pick_btn">Cihazdan imaj seç</string>
     <string name="scan_running">OTA taranıyor… (yalnızca manifest indirilir)</string>
     <string name="scan_done">%1$d imaj bulundu. Kullanmak istediklerinizi seçin.</string>
+    <string name="extract_dl">Seçilen imajlar indiriliyor · %1$s / %2$s MB</string>
+    <string name="extract_dl_unknown">Seçilen imajlar indiriliyor · %1$s MB</string>
     <string name="extract_running">Seçilen imajlar çıkarılıyor… (yalnızca bu bölümler indirilir)</string>
     <string name="extract_done">İmajlar hazır: %1$s</string>
     <string name="err_scan">OTA bağlantısı taranamadı. Bağlantının süresi dolmuş olabilir ya da sunucu kısmi indirmeye izin vermiyor olabilir. %1$s</string>

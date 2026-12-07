@@ -13,8 +13,8 @@ android {
         applicationId = "app.flasherbuilder"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10601
-        versionName = "1.6.1"
+        versionCode = 10604
+        versionName = "1.6.4"
         ndk { abiFilters += "arm64-v8a" }   // yerel araçlar yalnızca arm64
     }
 

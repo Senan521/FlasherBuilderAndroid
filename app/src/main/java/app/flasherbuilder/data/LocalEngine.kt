@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +43,7 @@ object LocalEngine {
     val log: StateFlow<List<String>> = _log.asStateFlow()
 
     /** OTA taramasının sonucu (null: henüz taranmadı). */
-    data class ImageInfo(val name: String, val size: Long)
+    data class ImageInfo(val name: String, val size: Long, val dl: Long = 0L)
     private val _scan = MutableStateFlow<List<ImageInfo>?>(null)
     val scan: StateFlow<List<ImageInfo>?> = _scan.asStateFlow()
     private val scanTmp: MutableList<ImageInfo> = java.util.Collections.synchronizedList(mutableListOf())
@@ -160,10 +161,17 @@ object LocalEngine {
             try {
                 val (root, nativeDir, cancel) = prepare(app)
                 if (cancelRequested) { _ui.value = Ui(Phase.Idle, Str.get(R.string.cancelled)); return@launch }
-                val code = callPython(
-                    app, "extract_images", root.path, nativeDir, source,
-                    names.toTypedArray(), LocalInbox.imagesDir(app).path, cancel.path,
-                )
+                // İndirme ilerlemesi: uygulamanın ağdan aldığı bayt, seçilen imajların OTA'daki sıkıştırılmış boyutuna oranlanır.
+                val dlTotal = _scan.value.orEmpty().filter { i -> names.any { it.equals(i.name, ignoreCase = true) } }.sumOf { it.dl }
+                val tracker = if (source.startsWith("http")) trackDownload(dlTotal) else null
+                val code = try {
+                    callPython(
+                        app, "extract_images", root.path, nativeDir, source,
+                        names.toTypedArray(), LocalInbox.imagesDir(app).path, cancel.path,
+                    )
+                } finally {
+                    tracker?.cancel()
+                }
                 _ui.value = when {
                     code == 130 || cancelRequested -> Ui(Phase.Idle, Str.get(R.string.cancelled))
                     code == 0 -> Ui(Phase.Idle, Str.get(R.string.extract_done, names.joinToString(", ") { "$it.img" }))
@@ -173,6 +181,27 @@ object LocalEngine {
                 throw e
             } catch (e: Throwable) {
                 _ui.value = Ui(Phase.Failed, e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Yan işlem sürerken ağdan alınan baytı izleyip şeritteki ilerleme çubuğunu günceller. */
+    private fun trackDownload(totalBytes: Long): Job {
+        val uid = android.os.Process.myUid()
+        val start = android.net.TrafficStats.getUidRxBytes(uid)
+        return scope.launch {
+            var best = 0f
+            while (start >= 0) {
+                delay(500)
+                val now = android.net.TrafficStats.getUidRxBytes(uid)
+                if (now < 0) break
+                val got = (now - start).coerceAtLeast(0L)
+                val mb = "%.0f".format(got / 1e6)
+                val fraction = if (totalBytes > 0) (got.toFloat() / totalBytes).coerceIn(0f, 0.99f) else null
+                if (fraction != null && fraction > best) best = fraction
+                val msg = if (fraction != null) Str.get(R.string.extract_dl, mb, "%.0f".format(totalBytes / 1e6))
+                else Str.get(R.string.extract_dl_unknown, mb)
+                _ui.update { if (it.busy && !it.isBuild) it.copy(message = msg, progress = if (fraction != null) best else null) else it }
             }
         }
     }
@@ -295,7 +324,7 @@ object LocalEngine {
             line.startsWith("@@IMG ") -> {
                 val p = line.split(" ")
                 val size = p.getOrNull(2)?.toLongOrNull()
-                if (p.size >= 3 && size != null) scanTmp.add(ImageInfo(p[1], size))
+                if (p.size >= 3 && size != null) scanTmp.add(ImageInfo(p[1], size, p.getOrNull(3)?.toLongOrNull() ?: 0L))
             }
             line.startsWith("@@RESULT ") -> result = runCatching { JSONObject(line.removePrefix("@@RESULT ")) }.getOrNull()
             line.startsWith("@@") -> Unit
